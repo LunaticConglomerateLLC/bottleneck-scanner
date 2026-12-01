@@ -1,4 +1,3 @@
-package integration_test
 // Package integration_test exercises the compiled bottleneck binary end-to-end.
 // Run with: go test ./test/
 package integration_test
