@@ -40,8 +40,8 @@ Bottleneck is a CLI tool for Engineering Managers and Platform Engineers to anal
 ```bash
 git clone <this-repo>
 cd bottleneck
-go build -o bottleneck main.go
-go install
+go build -o bottleneck .
+go install .
 ```
 
 ## Usage
