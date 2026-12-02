@@ -63,9 +63,13 @@ bottleneck --team team.yml [flags]
 | Flag | Default | Description |
 |---|---|---|
 | `--limit <n>` | `100` | Max merged PRs to fetch (supports pagination) |
+| `--open-limit <n>` | `100` | Max open PRs to fetch (supports pagination) |
+| `--since <date>` | — | Only include PRs created on/after date (`RFC3339` or `YYYY-MM-DD`) |
+| `--until <date>` | — | Only include PRs created on/before date (`RFC3339` or `YYYY-MM-DD`) |
 | `--exclude-outliers` | `false` | Exclude fastest/slowest 5% from analysis |
 | `--timeout <duration>` | `30s` | Timeout per GitHub API request |
 | `--delay <duration>` | `200ms` | Delay between requests (increase to avoid rate limits) |
+| `--retries <n>` | `2` | Retries for transient `gh api graphql` failures |
 | `--team <file>` | — | Path to team YAML config (mutually exclusive with positional arg) |
 | `--report <mode>` | `full` | Output mode: `full`, `summary`, `table`, `json` (single-repo and team) |
 | `--service-accounts <mode>` | `separate` | Bot handling: `separate`, `exclude`, `label` |

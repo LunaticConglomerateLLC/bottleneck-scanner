@@ -40,7 +40,8 @@ type GraphQLPullRequestNode struct {
 		Login string `json:"login"`
 	}
 	Reviews struct {
-		Nodes []struct {
+		TotalCount int `json:"totalCount"`
+		Nodes      []struct {
 			CreatedAt time.Time `json:"createdAt"`
 			Author    struct {
 				Login string `json:"login"`
@@ -48,14 +49,16 @@ type GraphQLPullRequestNode struct {
 		}
 	}
 	ReviewRequests struct {
-		Nodes []struct {
+		TotalCount int `json:"totalCount"`
+		Nodes      []struct {
 			RequestedReviewer struct {
 				Login string `json:"login"`
 			} `json:"requestedReviewer"`
 		}
 	} `json:"reviewRequests"`
 	Files struct {
-		Nodes []struct {
+		TotalCount int `json:"totalCount"`
+		Nodes      []struct {
 			Path string `json:"path"`
 		} `json:"nodes"`
 	} `json:"files"`
@@ -106,8 +109,12 @@ const (
 type runFlags struct {
 	excludeOutliers bool
 	limit           int
+	openLimit       int
 	reqTimeout      time.Duration
 	reqDelay        time.Duration
+	maxRetries      int
+	since           *time.Time
+	until           *time.Time
 	reportMode      ReportMode
 	saMode          SAMode
 }
@@ -161,9 +168,13 @@ func (s *stringListFlag) Set(v string) error {
 
 func main() {
 	excludeOutliers := flag.Bool("exclude-outliers", false, "Exclude top and bottom 5% of outliers")
-	limit := flag.Int("limit", 100, "Max number of PRs to fetch (max 100 per request)")
+	limit := flag.Int("limit", 100, "Max number of merged PRs to fetch (max 100 per request)")
+	openLimit := flag.Int("open-limit", 100, "Max number of open PRs to fetch (max 100 per request)")
 	reqTimeout := flag.Duration("timeout", 30*time.Second, "Timeout for each API request")
 	reqDelay := flag.Duration("delay", 200*time.Millisecond, "Delay between API requests to avoid rate limits")
+	maxRetries := flag.Int("retries", 2, "Number of retries for transient gh GraphQL failures")
+	sinceStr := flag.String("since", "", "Only include PRs created on/after this date (RFC3339 or YYYY-MM-DD)")
+	untilStr := flag.String("until", "", "Only include PRs created on/before this date (RFC3339 or YYYY-MM-DD)")
 	teamFile := flag.String("team", "", "Path to team YAML file (mutually exclusive with positional repo argument)")
 	reportModeStr := flag.String("report", "full", "Output mode: full, summary, table, json")
 	saModeStr := flag.String("service-accounts", "separate", "How to handle service accounts: separate, exclude, label")
@@ -189,11 +200,26 @@ func main() {
 		os.Exit(1)
 	}
 
+	since, err := parseDateFlag(*sinceStr)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: invalid --since: %v\n", err)
+		os.Exit(1)
+	}
+	until, err := parseDateFlag(*untilStr)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: invalid --until: %v\n", err)
+		os.Exit(1)
+	}
+
 	flags := runFlags{
 		excludeOutliers: *excludeOutliers,
 		limit:           *limit,
+		openLimit:       *openLimit,
 		reqTimeout:      *reqTimeout,
 		reqDelay:        *reqDelay,
+		maxRetries:      *maxRetries,
+		since:           since,
+		until:           until,
 		reportMode:      rMode,
 		saMode:          saMode,
 	}
@@ -234,14 +260,14 @@ func main() {
 	saSet := toSet([]string(saLogins))
 
 	fmt.Printf("🔍 Fetching merged PRs for %s (limit %d)...\n", repo, flags.limit)
-	mergedPRs, err := fetchPRs(owner, name, flags.limit, "MERGED", flags.reqTimeout, flags.reqDelay)
+	mergedPRs, err := fetchPRsWithOptions(FetchOptions{Owner: owner, Name: name, Limit: flags.limit, State: "MERGED", Timeout: flags.reqTimeout, Delay: flags.reqDelay, MaxRetries: flags.maxRetries, Since: flags.since, Until: flags.until})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error fetching merged PRs: %v\n", err)
 		os.Exit(1)
 	}
 
-	fmt.Printf("🔍 Fetching open PRs for %s (limit 100)...\n", repo)
-	openPRs, err := fetchPRs(owner, name, 100, "OPEN", flags.reqTimeout, flags.reqDelay)
+	fmt.Printf("🔍 Fetching open PRs for %s (limit %d)...\n", repo, flags.openLimit)
+	openPRs, err := fetchPRsWithOptions(FetchOptions{Owner: owner, Name: name, Limit: flags.openLimit, State: "OPEN", Timeout: flags.reqTimeout, Delay: flags.reqDelay, MaxRetries: flags.maxRetries, Since: flags.since, Until: flags.until})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error fetching open PRs: %v\n", err)
 	}
@@ -270,13 +296,13 @@ func runTeamAnalysis(cfg TeamConfig, flags runFlags) {
 		owner, name := parts[0], parts[1]
 
 		fmt.Printf("🔍 [%s] Fetching merged PRs (limit %d)...\n", repo, flags.limit)
-		merged, err := fetchPRs(owner, name, flags.limit, "MERGED", flags.reqTimeout, flags.reqDelay)
+		merged, err := fetchPRsWithOptions(FetchOptions{Owner: owner, Name: name, Limit: flags.limit, State: "MERGED", Timeout: flags.reqTimeout, Delay: flags.reqDelay, MaxRetries: flags.maxRetries, Since: flags.since, Until: flags.until})
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Warning: [%s] error fetching merged PRs: %v\n", repo, err)
 		}
 
-		fmt.Printf("🔍 [%s] Fetching open PRs (limit 100)...\n", repo)
-		open, err := fetchPRs(owner, name, 100, "OPEN", flags.reqTimeout, flags.reqDelay)
+		fmt.Printf("🔍 [%s] Fetching open PRs (limit %d)...\n", repo, flags.openLimit)
+		open, err := fetchPRsWithOptions(FetchOptions{Owner: owner, Name: name, Limit: flags.openLimit, State: "OPEN", Timeout: flags.reqTimeout, Delay: flags.reqDelay, MaxRetries: flags.maxRetries, Since: flags.since, Until: flags.until})
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Warning: [%s] error fetching open PRs: %v\n", repo, err)
 		}
@@ -876,8 +902,42 @@ func humanizeDurationShort(d time.Duration) string {
 	return fmt.Sprintf("%dm", int(d.Minutes()))
 }
 
-// Generic Fetch Function for both OPEN and MERGED
+// FetchOptions controls PR fetching behavior.
+type FetchOptions struct {
+	Owner      string
+	Name       string
+	Limit      int
+	State      string
+	Timeout    time.Duration
+	Delay      time.Duration
+	Since      *time.Time
+	Until      *time.Time
+	MaxRetries int
+}
+
+// PRFetcher allows tests and future callers to inject fetch behavior.
+type PRFetcher interface {
+	FetchPRs(opts FetchOptions) ([]PullRequest, error)
+}
+
+type ghFetcher struct{}
+
+func (ghFetcher) FetchPRs(opts FetchOptions) ([]PullRequest, error) {
+	return fetchPRsWithOptions(opts)
+}
+
 func fetchPRs(owner, name string, limit int, state string, timeout time.Duration, delay time.Duration) ([]PullRequest, error) {
+	return fetchPRsWithOptions(FetchOptions{Owner: owner, Name: name, Limit: limit, State: state, Timeout: timeout, Delay: delay})
+}
+
+func fetchPRsWithOptions(opts FetchOptions) ([]PullRequest, error) {
+	if opts.Limit <= 0 {
+		opts.Limit = 100
+	}
+	if opts.MaxRetries < 0 {
+		opts.MaxRetries = 0
+	}
+
 	var allPRs []PullRequest
 	var cursor string
 
@@ -895,12 +955,14 @@ query {
         deletions
         author { login }
         reviews(first: 10) {
+          totalCount
           nodes {
             createdAt
             author { login }
           }
         }
         reviewRequests(first: 10) {
+          totalCount
           nodes {
             requestedReviewer {
               ... on User { login }
@@ -908,6 +970,7 @@ query {
           }
         }
         files(first: 5) {
+          totalCount
           nodes { path }
         }
       }
@@ -919,38 +982,29 @@ query {
   }
 }`
 
-	for len(allPRs) < limit {
-		if len(allPRs) > 0 {
-			time.Sleep(delay)
+	for len(allPRs) < opts.Limit {
+		if len(allPRs) > 0 && opts.Delay > 0 {
+			time.Sleep(opts.Delay)
 		}
 
-		remaining := limit - len(allPRs)
+		remaining := opts.Limit - len(allPRs)
 		toFetch := 100
 		if remaining < 100 {
 			toFetch = remaining
 		}
 
 		orderBy := "CREATED_AT"
-		if state == "OPEN" {
+		if opts.State == "OPEN" {
 			orderBy = "UPDATED_AT"
 		}
 
-		args := fmt.Sprintf("first: %d, states: %s, orderBy: {field: %s, direction: DESC}", toFetch, state, orderBy)
+		args := fmt.Sprintf("first: %d, states: %s, orderBy: {field: %s, direction: DESC}", toFetch, opts.State, orderBy)
 		if cursor != "" {
 			args += fmt.Sprintf(`, after: "%s"`, cursor)
 		}
 
-		query := fmt.Sprintf(queryTmpl, owner, name, args)
-
-		ctx, cancel := context.WithTimeout(context.Background(), timeout)
-		defer cancel()
-
-		cmd := exec.CommandContext(ctx, "gh", "api", "graphql", "-f", fmt.Sprintf("query=%s", query))
-		output, err := cmd.Output()
-
-		if ctx.Err() == context.DeadlineExceeded {
-			return nil, fmt.Errorf("request timed out after %v", timeout)
-		}
+		query := fmt.Sprintf(queryTmpl, opts.Owner, opts.Name, args)
+		output, err := runGHGraphQL(query, opts.Timeout, opts.MaxRetries)
 		if err != nil {
 			return nil, err
 		}
@@ -988,17 +1042,32 @@ query {
 					}
 				}
 			}
+			if node.Reviews.TotalCount > len(node.Reviews.Nodes) {
+				fmt.Fprintf(os.Stderr, "Warning: PR #%d has %d reviews; only first %d fetched\n", node.Number, node.Reviews.TotalCount, len(node.Reviews.Nodes))
+			}
 
 			for _, req := range node.ReviewRequests.Nodes {
 				if req.RequestedReviewer.Login != "" {
 					pr.Requested = append(pr.Requested, req.RequestedReviewer.Login)
 				}
 			}
+			if node.ReviewRequests.TotalCount > len(node.ReviewRequests.Nodes) {
+				fmt.Fprintf(os.Stderr, "Warning: PR #%d has %d review requests; only first %d fetched\n", node.Number, node.ReviewRequests.TotalCount, len(node.ReviewRequests.Nodes))
+			}
 
 			for _, f := range node.Files.Nodes {
 				pr.FilePaths = append(pr.FilePaths, f.Path)
 			}
+			if node.Files.TotalCount > len(node.Files.Nodes) {
+				fmt.Fprintf(os.Stderr, "Warning: PR #%d has %d files; only first %d fetched\n", node.Number, node.Files.TotalCount, len(node.Files.Nodes))
+			}
 
+			if opts.Since != nil && pr.CreatedAt.Before(*opts.Since) {
+				continue
+			}
+			if opts.Until != nil && pr.CreatedAt.After(*opts.Until) {
+				continue
+			}
 			allPRs = append(allPRs, pr)
 		}
 
@@ -1009,6 +1078,28 @@ query {
 	}
 
 	return allPRs, nil
+}
+
+func runGHGraphQL(query string, timeout time.Duration, maxRetries int) ([]byte, error) {
+	var lastErr error
+	for attempt := 0; attempt <= maxRetries; attempt++ {
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
+		cmd := exec.CommandContext(ctx, "gh", "api", "graphql", "-f", fmt.Sprintf("query=%s", query))
+		output, err := cmd.CombinedOutput()
+		cancel()
+		if err == nil {
+			return output, nil
+		}
+		if ctx.Err() == context.DeadlineExceeded {
+			lastErr = fmt.Errorf("request timed out after %v", timeout)
+		} else {
+			lastErr = fmt.Errorf("gh api graphql failed: %w: %s", err, strings.TrimSpace(string(output)))
+		}
+		if attempt < maxRetries {
+			time.Sleep(time.Duration(attempt+1) * 200 * time.Millisecond)
+		}
+	}
+	return nil, lastErr
 }
 
 // --- Stats Functions ---
@@ -1135,6 +1226,21 @@ func limitString(s string, max int) string {
 		return s[:max] + "..."
 	}
 	return s
+}
+
+func parseDateFlag(v string) (*time.Time, error) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return nil, nil
+	}
+	if t, err := time.Parse(time.RFC3339, v); err == nil {
+		return &t, nil
+	}
+	t, err := time.Parse("2006-01-02", v)
+	if err != nil {
+		return nil, fmt.Errorf("expected RFC3339 or YYYY-MM-DD")
+	}
+	return &t, nil
 }
 
 func filterOutliers(prs []PullRequest) []PullRequest {

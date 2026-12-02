@@ -285,3 +285,20 @@ fi
 		t.Errorf("expected 1 PR from pagination, got %d", len(prs))
 	}
 }
+
+func TestFetchPRsWithOptions_SinceFilter(t *testing.T) {
+	cleanup := mockGH(t, happyResponse, false)
+	defer cleanup()
+
+	since := time.Date(2026, 6, 3, 0, 0, 0, 0, time.UTC)
+	prs, err := fetchPRsWithOptions(FetchOptions{
+		Owner: "owner", Name: "repo", Limit: 100, State: "MERGED",
+		Timeout: 10 * time.Second, Since: &since,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(prs) != 0 {
+		t.Fatalf("expected PR filtered by since, got %d", len(prs))
+	}
+}
