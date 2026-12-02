@@ -67,8 +67,9 @@ bottleneck --team team.yml [flags]
 | `--timeout <duration>` | `30s` | Timeout per GitHub API request |
 | `--delay <duration>` | `200ms` | Delay between requests (increase to avoid rate limits) |
 | `--team <file>` | — | Path to team YAML config (mutually exclusive with positional arg) |
-| `--report <mode>` | `full` | Output mode: `full`, `summary`, `table`, `json` |
+| `--report <mode>` | `full` | Output mode: `full`, `summary`, `table`, `json` (single-repo and team) |
 | `--service-accounts <mode>` | `separate` | Bot handling: `separate`, `exclude`, `label` |
+| `--service-account <login>` | — | Service account login for single-repo mode (repeatable or comma-separated) |
 
 ### Team config YAML
 
@@ -93,6 +94,12 @@ service_accounts:
 ```bash
 # Single repo, 200 PRs, no outliers
 bottleneck --limit 200 --exclude-outliers lancedb/lancedb
+
+# Single repo as JSON
+bottleneck --report json lancedb/lancedb
+
+# Single repo summary, excluding known bots
+bottleneck --report summary --service-accounts exclude --service-account dependabot[bot] lancedb/lancedb
 
 # Multi-repo team report as JSON
 bottleneck --team team.yml --report json
