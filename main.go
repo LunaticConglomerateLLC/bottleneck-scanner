@@ -115,22 +115,22 @@ type runFlags struct {
 // --- JSON output types ---
 
 type JSONReport struct {
-	TeamName    string          `json:"team_name,omitempty"`
-	Repos       []JSONRepoStats `json:"repos,omitempty"`
-	Consolidated *JSONRepoStats `json:"consolidated,omitempty"`
+	TeamName     string          `json:"team_name,omitempty"`
+	Repos        []JSONRepoStats `json:"repos,omitempty"`
+	Consolidated *JSONRepoStats  `json:"consolidated,omitempty"`
 }
 
 type JSONRepoStats struct {
-	Repo              string                 `json:"repo"`
-	MergedCount       int                    `json:"merged_count"`
-	OpenCount         int                    `json:"open_count"`
-	AvgMergeTime      string                 `json:"avg_merge_time"`
-	MedianMergeTime   string                 `json:"median_merge_time"`
-	AvgTimeToReview   string                 `json:"avg_time_to_first_review"`
-	StaleCount        int                    `json:"stale_count"`
-	GhostReviewers    []string               `json:"ghost_reviewers"`
-	Heroes            []JSONHero             `json:"heroes"`
-	MemberActivity    []JSONMemberActivity   `json:"member_activity,omitempty"`
+	Repo                   string               `json:"repo"`
+	MergedCount            int                  `json:"merged_count"`
+	OpenCount              int                  `json:"open_count"`
+	AvgMergeTime           string               `json:"avg_merge_time"`
+	MedianMergeTime        string               `json:"median_merge_time"`
+	AvgTimeToReview        string               `json:"avg_time_to_first_review"`
+	StaleCount             int                  `json:"stale_count"`
+	GhostReviewers         []string             `json:"ghost_reviewers"`
+	Heroes                 []JSONHero           `json:"heroes"`
+	MemberActivity         []JSONMemberActivity `json:"member_activity,omitempty"`
 	ServiceAccountActivity []JSONMemberActivity `json:"service_account_activity,omitempty"`
 }
 
@@ -146,6 +146,19 @@ type JSONMemberActivity struct {
 	Reviews int    `json:"reviews_given"`
 }
 
+type stringListFlag []string
+
+func (s *stringListFlag) String() string { return strings.Join(*s, ",") }
+func (s *stringListFlag) Set(v string) error {
+	for _, part := range strings.Split(v, ",") {
+		part = strings.TrimSpace(part)
+		if part != "" {
+			*s = append(*s, part)
+		}
+	}
+	return nil
+}
+
 func main() {
 	excludeOutliers := flag.Bool("exclude-outliers", false, "Exclude top and bottom 5% of outliers")
 	limit := flag.Int("limit", 100, "Max number of PRs to fetch (max 100 per request)")
@@ -154,6 +167,8 @@ func main() {
 	teamFile := flag.String("team", "", "Path to team YAML file (mutually exclusive with positional repo argument)")
 	reportModeStr := flag.String("report", "full", "Output mode: full, summary, table, json")
 	saModeStr := flag.String("service-accounts", "separate", "How to handle service accounts: separate, exclude, label")
+	var saLogins stringListFlag
+	flag.Var(&saLogins, "service-account", "Service account login to exclude/separate/label (repeatable or comma-separated; single-repo mode)")
 	flag.Parse()
 
 	// Validate report mode
@@ -216,6 +231,8 @@ func main() {
 	}
 	owner, name := parts[0], parts[1]
 
+	saSet := toSet([]string(saLogins))
+
 	fmt.Printf("🔍 Fetching merged PRs for %s (limit %d)...\n", repo, flags.limit)
 	mergedPRs, err := fetchPRs(owner, name, flags.limit, "MERGED", flags.reqTimeout, flags.reqDelay)
 	if err != nil {
@@ -234,7 +251,7 @@ func main() {
 		return
 	}
 
-	printSingleRepo(mergedPRs, openPRs, flags)
+	printSingleRepoReport(repo, mergedPRs, openPRs, flags, saSet)
 }
 
 // runTeamAnalysis orchestrates multi-repo analysis.
@@ -340,6 +357,47 @@ func splitBySA(prs []PullRequest, saSet map[string]bool, mode SAMode) (human []P
 }
 
 // --- Single-repo rendering ---
+
+func printSingleRepoReport(repo string, mergedPRs, openPRs []PullRequest, flags runFlags, saSet map[string]bool) {
+	mode := flags.reportMode
+	if mode == "" {
+		mode = ReportFull
+	}
+
+	annotateServiceAccounts(mergedPRs, saSet)
+	annotateServiceAccounts(openPRs, saSet)
+
+	result := RepoResult{Repo: repo, MergedPRs: mergedPRs, OpenPRs: openPRs}
+	cfg := TeamConfig{Name: repo}
+	emptyMembers := map[string]bool{}
+
+	switch mode {
+	case ReportJSON:
+		printSingleRepoJSON(repo, mergedPRs, openPRs, flags, saSet)
+	case ReportTable:
+		printTeamTable(cfg, []RepoResult{result}, emptyMembers, saSet, flags)
+	case ReportSummary:
+		printTeamConsolidated(cfg, []RepoResult{result}, emptyMembers, saSet, flags)
+	default: // full
+		printSingleRepoWithSAMode(mergedPRs, openPRs, flags, saSet)
+	}
+}
+
+func printSingleRepoJSON(repo string, mergedPRs, openPRs []PullRequest, flags runFlags, saSet map[string]bool) {
+	humanMerged, _ := splitBySA(mergedPRs, saSet, flags.saMode)
+	humanOpen, _ := splitBySA(openPRs, saSet, flags.saMode)
+	if flags.excludeOutliers && len(humanMerged) > 0 {
+		humanMerged = filterOutliers(humanMerged)
+	}
+	stats := buildJSONRepoStats(repo, humanMerged, humanOpen, nil, saSet)
+	report := JSONReport{
+		Repos:        []JSONRepoStats{stats},
+		Consolidated: &stats,
+	}
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", "  ")
+	enc.Encode(report)
+}
 
 func printSingleRepo(mergedPRs, openPRs []PullRequest, flags runFlags) {
 	printSingleRepoWithSAMode(mergedPRs, openPRs, flags, nil)
@@ -1083,7 +1141,9 @@ func filterOutliers(prs []PullRequest) []PullRequest {
 	if len(prs) < 4 {
 		return prs
 	}
-	sort.Slice(prs, func(i, j int) bool { return prs[i].MergedAt.Sub(prs[i].CreatedAt) < prs[j].MergedAt.Sub(prs[j].CreatedAt) })
+	sort.Slice(prs, func(i, j int) bool {
+		return prs[i].MergedAt.Sub(prs[i].CreatedAt) < prs[j].MergedAt.Sub(prs[j].CreatedAt)
+	})
 	cut := int(float64(len(prs)) * 0.05)
 	if cut == 0 {
 		cut = 1

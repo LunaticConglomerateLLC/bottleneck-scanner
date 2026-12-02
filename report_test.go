@@ -730,3 +730,75 @@ func TestPrintTeamJSON(t *testing.T) {
 		}
 	})
 }
+
+// ---- Single-repo report mode dispatch ----
+
+func TestPrintSingleRepoReport(t *testing.T) {
+	merged := prSet()
+	open := openPRSet()
+
+	t.Run("json mode outputs valid JSON", func(t *testing.T) {
+		flags := runFlags{saMode: SAModeSeparate, reportMode: ReportJSON}
+		out := captureStdout(t, func() { printSingleRepoReport("org/repo", merged, open, flags, nil) })
+		var report JSONReport
+		if err := json.Unmarshal([]byte(out), &report); err != nil {
+			t.Fatalf("invalid JSON: %v\n%s", err, out)
+		}
+		if len(report.Repos) != 1 || report.Repos[0].Repo != "org/repo" {
+			t.Errorf("expected single repo org/repo, got %+v", report.Repos)
+		}
+		if report.Consolidated == nil {
+			t.Error("expected consolidated stats")
+		}
+	})
+
+	t.Run("table mode outputs table header", func(t *testing.T) {
+		flags := runFlags{saMode: SAModeSeparate, reportMode: ReportTable}
+		out := captureStdout(t, func() { printSingleRepoReport("org/repo", merged, open, flags, nil) })
+		if !strings.Contains(out, "REPO") || !strings.Contains(out, "TOTAL") {
+			t.Errorf("expected table output, got: %s", out)
+		}
+	})
+
+	t.Run("summary mode outputs consolidated stats", func(t *testing.T) {
+		flags := runFlags{saMode: SAModeSeparate, reportMode: ReportSummary}
+		out := captureStdout(t, func() { printSingleRepoReport("org/repo", merged, open, flags, nil) })
+		if !strings.Contains(out, "GENERAL STATISTICS") {
+			t.Errorf("expected summary stats, got: %s", out)
+		}
+		if strings.Contains(out, "REPOSITORY:") {
+			t.Errorf("summary should not include per-repo banner, got: %s", out)
+		}
+	})
+
+	t.Run("full mode outputs full report", func(t *testing.T) {
+		flags := runFlags{saMode: SAModeSeparate, reportMode: ReportFull}
+		out := captureStdout(t, func() { printSingleRepoReport("org/repo", merged, open, flags, nil) })
+		if !strings.Contains(out, "GENERAL STATISTICS") {
+			t.Errorf("expected full report, got: %s", out)
+		}
+	})
+
+	t.Run("default empty report mode behaves as full", func(t *testing.T) {
+		flags := runFlags{saMode: SAModeSeparate}
+		out := captureStdout(t, func() { printSingleRepoReport("org/repo", merged, open, flags, nil) })
+		if !strings.Contains(out, "GENERAL STATISTICS") {
+			t.Errorf("expected full report by default, got: %s", out)
+		}
+	})
+
+	t.Run("json mode respects service account exclusion", func(t *testing.T) {
+		botMerged := PullRequest{Number: 99, Author: "dependabot[bot]", CreatedAt: merged[0].CreatedAt, MergedAt: merged[0].MergedAt}
+		allMerged := append([]PullRequest{botMerged}, merged...)
+		saSet := map[string]bool{"dependabot[bot]": true}
+		flags := runFlags{saMode: SAModeExclude, reportMode: ReportJSON}
+		out := captureStdout(t, func() { printSingleRepoReport("org/repo", allMerged, open, flags, saSet) })
+		var report JSONReport
+		if err := json.Unmarshal([]byte(out), &report); err != nil {
+			t.Fatalf("invalid JSON: %v\n%s", err, out)
+		}
+		if report.Consolidated.MergedCount != len(merged) {
+			t.Errorf("expected %d merged PRs after SA exclusion, got %d", len(merged), report.Consolidated.MergedCount)
+		}
+	})
+}
