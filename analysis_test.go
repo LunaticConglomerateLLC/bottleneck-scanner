@@ -427,6 +427,23 @@ func TestFilterOutliers(t *testing.T) {
 			t.Errorf("expected 2 after filtering, got %d", len(got))
 		}
 	})
+	t.Run("does not mutate input slice order", func(t *testing.T) {
+		prs := []PullRequest{
+			makeMergedPR(5*time.Hour, 0),
+			makeMergedPR(1*time.Hour, 0),
+			makeMergedPR(4*time.Hour, 0),
+			makeMergedPR(2*time.Hour, 0),
+			makeMergedPR(3*time.Hour, 0),
+		}
+		orig := make([]PullRequest, len(prs))
+		copy(orig, prs)
+		_ = filterOutliers(prs)
+		for i := range prs {
+			if prs[i].MergedAt.Sub(prs[i].CreatedAt) != orig[i].MergedAt.Sub(orig[i].CreatedAt) {
+				t.Fatalf("input mutated at index %d: got %v, want %v", i, prs[i].MergedAt.Sub(prs[i].CreatedAt), orig[i].MergedAt.Sub(orig[i].CreatedAt))
+			}
+		}
+	})
 }
 
 // ---- buildJSONRepoStats ----

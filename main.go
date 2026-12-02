@@ -18,7 +18,7 @@ type GraphQLResponse struct {
 	Data struct {
 		Repository struct {
 			PullRequests struct {
-				Nodes    []GRPCPullRequest `json:"nodes"`
+				Nodes    []GraphQLPullRequestNode `json:"nodes"`
 				PageInfo struct {
 					HasNextPage bool   `json:"hasNextPage"`
 					EndCursor   string `json:"endCursor"`
@@ -28,7 +28,7 @@ type GraphQLResponse struct {
 	} `json:"data"`
 }
 
-type GRPCPullRequest struct {
+type GraphQLPullRequestNode struct {
 	Number    int       `json:"number"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
@@ -1139,16 +1139,20 @@ func limitString(s string, max int) string {
 
 func filterOutliers(prs []PullRequest) []PullRequest {
 	if len(prs) < 4 {
-		return prs
+		out := make([]PullRequest, len(prs))
+		copy(out, prs)
+		return out
 	}
-	sort.Slice(prs, func(i, j int) bool {
-		return prs[i].MergedAt.Sub(prs[i].CreatedAt) < prs[j].MergedAt.Sub(prs[j].CreatedAt)
+	out := make([]PullRequest, len(prs))
+	copy(out, prs)
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].MergedAt.Sub(out[i].CreatedAt) < out[j].MergedAt.Sub(out[j].CreatedAt)
 	})
-	cut := int(float64(len(prs)) * 0.05)
+	cut := int(float64(len(out)) * 0.05)
 	if cut == 0 {
 		cut = 1
 	}
-	return prs[cut : len(prs)-cut]
+	return out[cut : len(out)-cut]
 }
 
 func printGeneralStats(prs []PullRequest) {
