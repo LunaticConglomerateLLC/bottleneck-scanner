@@ -361,7 +361,7 @@ func TestPrintHistogram(t *testing.T) {
 
 func TestPrintHeroAnalysis(t *testing.T) {
 	t.Run("no reviews shows message", func(t *testing.T) {
-		out := captureStdout(t, func() { printHeroAnalysis([]PullRequest{{Author: "alice"}}) })
+		out := captureStdout(t, func() { printHeroAnalysis([]PullRequest{{Author: "alice"}}, defaultThresholds()) })
 		if !strings.Contains(out, "No reviews found") {
 			t.Errorf("expected no reviews message: %s", out)
 		}
@@ -374,7 +374,7 @@ func TestPrintHeroAnalysis(t *testing.T) {
 		for i := 6; i < 10; i++ {
 			prs[i].Reviewers = []string{"bob"}
 		}
-		out := captureStdout(t, func() { printHeroAnalysis(prs) })
+		out := captureStdout(t, func() { printHeroAnalysis(prs, defaultThresholds()) })
 		if !strings.Contains(out, "CRITICAL RISK") {
 			t.Errorf("expected CRITICAL RISK: %s", out)
 		}
@@ -387,7 +387,7 @@ func TestPrintHeroAnalysis(t *testing.T) {
 		for i := 7; i < 20; i++ {
 			prs[i].Reviewers = []string{"bob"}
 		}
-		out := captureStdout(t, func() { printHeroAnalysis(prs) })
+		out := captureStdout(t, func() { printHeroAnalysis(prs, defaultThresholds()) })
 		if !strings.Contains(out, "High Load") {
 			t.Errorf("expected High Load: %s", out)
 		}
@@ -397,7 +397,7 @@ func TestPrintHeroAnalysis(t *testing.T) {
 		for i := range prs {
 			prs[i].Reviewers = []string{string(rune('a' + i))}
 		}
-		out := captureStdout(t, func() { printHeroAnalysis(prs) })
+		out := captureStdout(t, func() { printHeroAnalysis(prs, defaultThresholds()) })
 		if !strings.Contains(out, "well-distributed") {
 			t.Errorf("expected well-distributed: %s", out)
 		}
@@ -411,7 +411,7 @@ func TestPrintHeroAnalysis(t *testing.T) {
 		for i := 5; i < 20; i++ {
 			prs[i].Reviewers = []string{string(rune('b' + i))}
 		}
-		out := captureStdout(t, func() { printHeroAnalysis(prs) })
+		out := captureStdout(t, func() { printHeroAnalysis(prs, defaultThresholds()) })
 		if !strings.Contains(out, "HERO SYNDROME") {
 			t.Error("expected header")
 		}
@@ -426,7 +426,7 @@ func TestPrintStaleAnalysis(t *testing.T) {
 		prs := []PullRequest{
 			{Number: 1, Title: "old PR", Author: "alice", UpdatedAt: n.Add(-10 * 24 * time.Hour)},
 		}
-		out := captureStdout(t, func() { printStaleAnalysis(prs) })
+		out := captureStdout(t, func() { printStaleAnalysis(prs, 7) })
 		if !strings.Contains(out, "STALE PR DETECTOR") {
 			t.Error("expected STALE PR DETECTOR header")
 		}
@@ -442,7 +442,7 @@ func TestPrintStaleAnalysis(t *testing.T) {
 		prs := []PullRequest{
 			{Number: 1, Title: "fresh PR", Author: "alice", UpdatedAt: n.Add(-1 * time.Hour)},
 		}
-		out := captureStdout(t, func() { printStaleAnalysis(prs) })
+		out := captureStdout(t, func() { printStaleAnalysis(prs, 7) })
 		if !strings.Contains(out, "Clean board") {
 			t.Errorf("expected clean board message: %s", out)
 		}
@@ -457,7 +457,7 @@ func TestPrintGhostAnalysis(t *testing.T) {
 		prs := []PullRequest{
 			{Number: 1, CreatedAt: n.Add(-72 * time.Hour), Requested: []string{"bob"}},
 		}
-		out := captureStdout(t, func() { printGhostAnalysis(prs) })
+		out := captureStdout(t, func() { printGhostAnalysis(prs, 48) })
 		if !strings.Contains(out, "GHOST REVIEWER") {
 			t.Error("expected GHOST REVIEWER header")
 		}
@@ -470,7 +470,7 @@ func TestPrintGhostAnalysis(t *testing.T) {
 		prs := []PullRequest{
 			{Number: 1, CreatedAt: n.Add(-1 * time.Hour), Requested: []string{"bob"}},
 		}
-		out := captureStdout(t, func() { printGhostAnalysis(prs) })
+		out := captureStdout(t, func() { printGhostAnalysis(prs, 48) })
 		if !strings.Contains(out, "No ghosts found") {
 			t.Errorf("expected no ghosts message: %s", out)
 		}
@@ -702,6 +702,9 @@ func TestPrintTeamJSON(t *testing.T) {
 		var report JSONReport
 		if err := json.Unmarshal([]byte(out), &report); err != nil {
 			t.Fatalf("invalid JSON output: %v\n%s", err, out)
+		}
+		if report.SchemaVersion != "1" {
+			t.Errorf("expected schema version '1', got %q", report.SchemaVersion)
 		}
 		if report.TeamName != "test-team" {
 			t.Errorf("expected team name 'test-team', got %q", report.TeamName)

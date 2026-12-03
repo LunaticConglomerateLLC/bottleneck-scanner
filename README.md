@@ -74,6 +74,11 @@ bottleneck --team team.yml [flags]
 | `--report <mode>` | `full` | Output mode: `full`, `summary`, `table`, `json` (single-repo and team) |
 | `--service-accounts <mode>` | `separate` | Bot handling: `separate`, `exclude`, `label` |
 | `--service-account <login>` | — | Service account login for single-repo mode (repeatable or comma-separated) |
+| `--stale-days <n>` | `7` | Days without update before an open PR is considered stale |
+| `--ghost-hours <n>` | `48` | Hours before a requested reviewer is considered a ghost |
+| `--hero-warning-pct <n>` | `20` | Review share percentage to flag a hero warning |
+| `--hero-high-pct <n>` | `30` | Review share percentage to flag high hero load |
+| `--hero-critical-pct <n>` | `50` | Review share percentage to flag critical hero load |
 
 ### Team config YAML
 
