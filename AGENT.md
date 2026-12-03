@@ -30,5 +30,6 @@
 - PR1 done: repo health (#2 merged).
 - PR2 done: single-repo CLI parity for `--report` and single-repo SA UX/docs/tests (#4 merged).
 - PR3 done: `filterOutliers` non-mutating, rename `GRPCPullRequest`, edge-case tests (#5 merged).
-- PR4 in progress: fetcher robustness/API coverage (retries, date window, open-limit, truncation warnings, fetcher interface).
-- PR5+: split monolith, configurable metrics/schema, release/homebrew packaging.
+- PR4 done: fetcher robustness/API coverage (retries, date window, open-limit, truncation warnings, fetcher interface) (#6 merged).
+- PR5 in progress: split `main.go` monolith into focused files with no behavior change.
+- PR6+: configurable metrics/schema, release/homebrew packaging.
