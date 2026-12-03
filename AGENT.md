@@ -29,5 +29,6 @@
 ## PR roadmap / status
 - PR1 done: repo health (#2 merged).
 - PR2 done: single-repo CLI parity for `--report` and single-repo SA UX/docs/tests (#4 merged).
-- PR3 in progress: `filterOutliers` non-mutating, rename `GRPCPullRequest`, edge-case tests.
-- PR4+: fetch robustness, split monolith, configurable metrics/schema, release/homebrew packaging.
+- PR3 done: `filterOutliers` non-mutating, rename `GRPCPullRequest`, edge-case tests (#5 merged).
+- PR4 in progress: fetcher robustness/API coverage (retries, date window, open-limit, truncation warnings, fetcher interface).
+- PR5+: split monolith, configurable metrics/schema, release/homebrew packaging.
