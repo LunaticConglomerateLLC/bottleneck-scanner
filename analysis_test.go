@@ -190,18 +190,27 @@ func TestCountStale(t *testing.T) {
 			{UpdatedAt: n.Add(-1 * 24 * time.Hour)},  // fresh
 			{UpdatedAt: n.Add(-10 * 24 * time.Hour)}, // stale
 		}
-		if c := countStale(prs); c != 2 {
+		if c := countStale(prs, 7); c != 2 {
 			t.Errorf("expected 2 stale, got %d", c)
+		}
+	})
+	t.Run("custom threshold", func(t *testing.T) {
+		prs := []PullRequest{{UpdatedAt: n.Add(-3 * 24 * time.Hour)}}
+		if c := countStale(prs, 2); c != 1 {
+			t.Errorf("expected 1 with 2-day threshold, got %d", c)
+		}
+		if c := countStale(prs, 7); c != 0 {
+			t.Errorf("expected 0 with 7-day threshold, got %d", c)
 		}
 	})
 	t.Run("none stale", func(t *testing.T) {
 		prs := []PullRequest{{UpdatedAt: n.Add(-1 * time.Hour)}}
-		if c := countStale(prs); c != 0 {
+		if c := countStale(prs, 7); c != 0 {
 			t.Errorf("expected 0 stale, got %d", c)
 		}
 	})
 	t.Run("empty", func(t *testing.T) {
-		if c := countStale(nil); c != 0 {
+		if c := countStale(nil, 7); c != 0 {
 			t.Errorf("expected 0, got %d", c)
 		}
 	})
@@ -216,13 +225,13 @@ func TestCountGhosts(t *testing.T) {
 			{CreatedAt: n.Add(-72 * time.Hour), Requested: []string{"alice", "bob"}},
 			{CreatedAt: n.Add(-24 * time.Hour), Requested: []string{"carol"}}, // too new
 		}
-		if c := countGhosts(prs); c != 2 {
+		if c := countGhosts(prs, 48); c != 2 {
 			t.Errorf("expected 2 ghosts, got %d", c)
 		}
 	})
 	t.Run("none", func(t *testing.T) {
 		prs := []PullRequest{{CreatedAt: n.Add(-1 * time.Hour), Requested: []string{"alice"}}}
-		if c := countGhosts(prs); c != 0 {
+		if c := countGhosts(prs, 48); c != 0 {
 			t.Errorf("expected 0, got %d", c)
 		}
 	})
@@ -231,7 +240,7 @@ func TestCountGhosts(t *testing.T) {
 			{CreatedAt: n.Add(-72 * time.Hour), Requested: []string{"alice"}},
 			{CreatedAt: n.Add(-72 * time.Hour), Requested: []string{"alice"}},
 		}
-		if c := countGhosts(prs); c != 1 {
+		if c := countGhosts(prs, 48); c != 1 {
 			t.Errorf("expected 1 unique ghost, got %d", c)
 		}
 	})
@@ -244,14 +253,14 @@ func TestGhostNames(t *testing.T) {
 			{CreatedAt: n.Add(-72 * time.Hour), Requested: []string{"alice", "bob"}},
 			{CreatedAt: n.Add(-1 * time.Hour), Requested: []string{"carol"}},
 		}
-		names := ghostNames(prs)
+		names := ghostNames(prs, 48)
 		sort.Strings(names)
 		if len(names) != 2 || names[0] != "alice" || names[1] != "bob" {
 			t.Errorf("unexpected ghost names: %v", names)
 		}
 	})
 	t.Run("empty", func(t *testing.T) {
-		if names := ghostNames(nil); len(names) != 0 {
+		if names := ghostNames(nil, 48); len(names) != 0 {
 			t.Errorf("expected empty, got %v", names)
 		}
 	})
@@ -261,12 +270,12 @@ func TestGhostNames(t *testing.T) {
 
 func TestBuildHeroList(t *testing.T) {
 	t.Run("nil input", func(t *testing.T) {
-		if h := buildHeroList(nil); h != nil {
+		if h := buildHeroList(nil, 20); h != nil {
 			t.Errorf("expected nil, got %v", h)
 		}
 	})
 	t.Run("no reviews", func(t *testing.T) {
-		if h := buildHeroList([]PullRequest{{Author: "alice"}}); h != nil {
+		if h := buildHeroList([]PullRequest{{Author: "alice"}}, 20); h != nil {
 			t.Errorf("expected nil for no reviews, got %v", h)
 		}
 	})
@@ -278,7 +287,7 @@ func TestBuildHeroList(t *testing.T) {
 			{Reviewers: []string{"alice"}},
 			{Reviewers: []string{"bob"}},
 		}
-		heroes := buildHeroList(prs)
+		heroes := buildHeroList(prs, 20)
 		if len(heroes) == 0 {
 			t.Fatal("expected at least one hero")
 		}
@@ -294,7 +303,7 @@ func TestBuildHeroList(t *testing.T) {
 		for i := range prs {
 			prs[i].Reviewers = []string{string(rune('a' + i))}
 		}
-		if h := buildHeroList(prs); len(h) != 0 {
+		if h := buildHeroList(prs, 20); len(h) != 0 {
 			t.Errorf("expected no heroes, got %v", h)
 		}
 	})
@@ -454,7 +463,7 @@ func TestBuildJSONRepoStats(t *testing.T) {
 		open := openPRSet()
 		members := map[string]bool{"alice": true, "bob": true}
 		saSet := map[string]bool{"renovate": true}
-		stats := buildJSONRepoStats("org/repo", merged, open, members, saSet)
+		stats := buildJSONRepoStats("org/repo", merged, open, members, saSet, defaultThresholds())
 
 		if stats.Repo != "org/repo" {
 			t.Errorf("expected repo name, got %q", stats.Repo)
@@ -473,7 +482,7 @@ func TestBuildJSONRepoStats(t *testing.T) {
 		}
 	})
 	t.Run("empty data produces non-empty duration strings", func(t *testing.T) {
-		stats := buildJSONRepoStats("r", nil, nil, nil, nil)
+		stats := buildJSONRepoStats("r", nil, nil, nil, nil, defaultThresholds())
 		if stats.AvgMergeTime == "" {
 			t.Error("AvgMergeTime should not be empty string")
 		}

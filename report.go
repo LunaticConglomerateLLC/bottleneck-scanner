@@ -58,7 +58,7 @@ func printSingleRepoJSON(repo string, mergedPRs, openPRs []PullRequest, flags ru
 	if flags.excludeOutliers && len(humanMerged) > 0 {
 		humanMerged = filterOutliers(humanMerged)
 	}
-	stats := buildJSONRepoStats(repo, humanMerged, humanOpen, nil, saSet)
+	stats := buildJSONRepoStats(repo, humanMerged, humanOpen, nil, saSet, flags.thresholds)
 	report := JSONReport{
 		Repos:        []JSONRepoStats{stats},
 		Consolidated: &stats,
@@ -100,14 +100,14 @@ func printSingleRepoWithSAMode(mergedPRs, openPRs []PullRequest, flags runFlags,
 		fmt.Println(strings.Repeat("-", 60))
 		printHistogram(prs)
 		fmt.Println(strings.Repeat("-", 60))
-		printHeroAnalysis(prs)
+		printHeroAnalysis(prs, flags.thresholds)
 		fmt.Println(strings.Repeat("-", 60))
 	}
 
 	if len(humanOpen) > 0 {
-		printStaleAnalysis(humanOpen)
+		printStaleAnalysis(humanOpen, flags.thresholds.StaleDays)
 		fmt.Println(strings.Repeat("-", 60))
-		printGhostAnalysis(humanOpen)
+		printGhostAnalysis(humanOpen, flags.thresholds.GhostHours)
 		fmt.Println(strings.Repeat("-", 60))
 	}
 
@@ -154,14 +154,14 @@ func printTeamConsolidated(cfg TeamConfig, results []RepoResult, members, servic
 		fmt.Println(strings.Repeat("-", 60))
 		printHistogram(prs)
 		fmt.Println(strings.Repeat("-", 60))
-		printHeroAnalysis(prs)
+		printHeroAnalysis(prs, flags.thresholds)
 		fmt.Println(strings.Repeat("-", 60))
 	}
 
 	if len(humanOpen) > 0 {
-		printStaleAnalysis(humanOpen)
+		printStaleAnalysis(humanOpen, flags.thresholds.StaleDays)
 		fmt.Println(strings.Repeat("-", 60))
-		printGhostAnalysis(humanOpen)
+		printGhostAnalysis(humanOpen, flags.thresholds.GhostHours)
 		fmt.Println(strings.Repeat("-", 60))
 	}
 
@@ -196,8 +196,8 @@ func printTeamTable(cfg TeamConfig, results []RepoResult, members, serviceAccoun
 
 		avgMerge, medianMerge := calcAvgMedian(prs)
 		avgFirstReview := calcAvgFirstReview(prs)
-		staleCount := countStale(humanOpen)
-		ghostCount := countGhosts(humanOpen)
+		staleCount := countStale(humanOpen, flags.thresholds.StaleDays)
+		ghostCount := countGhosts(humanOpen, flags.thresholds.GhostHours)
 
 		repoDisplay := r.Repo
 		if len(repoDisplay) > 28 {
@@ -229,8 +229,8 @@ func printTeamTable(cfg TeamConfig, results []RepoResult, members, serviceAccoun
 	}
 	avgMerge, medianMerge := calcAvgMedian(humanMerged)
 	avgFirstReview := calcAvgFirstReview(humanMerged)
-	staleCount := countStale(humanOpen)
-	ghostCount := countGhosts(humanOpen)
+	staleCount := countStale(humanOpen, flags.thresholds.StaleDays)
+	ghostCount := countGhosts(humanOpen, flags.thresholds.GhostHours)
 
 	fmt.Printf("%-30s %6d %8s %8s %10s %6d %6d\n",
 		"TOTAL",
@@ -247,7 +247,8 @@ func printTeamTable(cfg TeamConfig, results []RepoResult, members, serviceAccoun
 
 func printTeamJSON(cfg TeamConfig, results []RepoResult, members, serviceAccounts map[string]bool, flags runFlags) {
 	report := JSONReport{
-		TeamName: cfg.Name,
+		SchemaVersion: "1",
+		TeamName:      cfg.Name,
 	}
 
 	for _, r := range results {
@@ -256,7 +257,7 @@ func printTeamJSON(cfg TeamConfig, results []RepoResult, members, serviceAccount
 		if flags.excludeOutliers && len(humanMerged) > 0 {
 			humanMerged = filterOutliers(humanMerged)
 		}
-		stats := buildJSONRepoStats(r.Repo, humanMerged, humanOpen, members, serviceAccounts)
+		stats := buildJSONRepoStats(r.Repo, humanMerged, humanOpen, members, serviceAccounts, flags.thresholds)
 		report.Repos = append(report.Repos, stats)
 	}
 
@@ -271,7 +272,7 @@ func printTeamJSON(cfg TeamConfig, results []RepoResult, members, serviceAccount
 	if flags.excludeOutliers && len(humanMerged) > 0 {
 		humanMerged = filterOutliers(humanMerged)
 	}
-	consolidated := buildJSONRepoStats("consolidated", humanMerged, humanOpen, members, serviceAccounts)
+	consolidated := buildJSONRepoStats("consolidated", humanMerged, humanOpen, members, serviceAccounts, flags.thresholds)
 	report.Consolidated = &consolidated
 
 	enc := json.NewEncoder(os.Stdout)
@@ -279,12 +280,12 @@ func printTeamJSON(cfg TeamConfig, results []RepoResult, members, serviceAccount
 	enc.Encode(report)
 }
 
-func buildJSONRepoStats(repo string, merged, open []PullRequest, members, serviceAccounts map[string]bool) JSONRepoStats {
+func buildJSONRepoStats(repo string, merged, open []PullRequest, members, serviceAccounts map[string]bool, thresholds Thresholds) JSONRepoStats {
 	avgMerge, medianMerge := calcAvgMedian(merged)
 	avgFirstReview := calcAvgFirstReview(merged)
 
-	ghosts := ghostNames(open)
-	heroes := buildHeroList(merged)
+	ghosts := ghostNames(open, thresholds.GhostHours)
+	heroes := buildHeroList(merged, thresholds.HeroWarningPct)
 
 	stats := JSONRepoStats{
 		Repo:            repo,
@@ -293,7 +294,7 @@ func buildJSONRepoStats(repo string, merged, open []PullRequest, members, servic
 		AvgMergeTime:    humanizeDuration(avgMerge),
 		MedianMergeTime: humanizeDuration(medianMerge),
 		AvgTimeToReview: humanizeDuration(avgFirstReview),
-		StaleCount:      countStale(open),
+		StaleCount:      countStale(open, thresholds.StaleDays),
 		GhostReviewers:  ghosts,
 		Heroes:          heroes,
 	}

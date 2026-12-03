@@ -97,6 +97,19 @@ const (
 	ReportJSON    ReportMode = "json"
 )
 
+// Thresholds controls configurable analysis thresholds.
+type Thresholds struct {
+	StaleDays       int
+	GhostHours      int
+	HeroWarningPct  float64
+	HeroHighPct     float64
+	HeroCriticalPct float64
+}
+
+func defaultThresholds() Thresholds {
+	return Thresholds{StaleDays: 7, GhostHours: 48, HeroWarningPct: 20, HeroHighPct: 30, HeroCriticalPct: 50}
+}
+
 // runFlags collects all CLI flags for passing around.
 type runFlags struct {
 	excludeOutliers bool
@@ -109,14 +122,16 @@ type runFlags struct {
 	until           *time.Time
 	reportMode      ReportMode
 	saMode          SAMode
+	thresholds      Thresholds
 }
 
 // --- JSON output types ---
 
 type JSONReport struct {
-	TeamName     string          `json:"team_name,omitempty"`
-	Repos        []JSONRepoStats `json:"repos,omitempty"`
-	Consolidated *JSONRepoStats  `json:"consolidated,omitempty"`
+	SchemaVersion string          `json:"schema_version"`
+	TeamName      string          `json:"team_name,omitempty"`
+	Repos         []JSONRepoStats `json:"repos,omitempty"`
+	Consolidated  *JSONRepoStats  `json:"consolidated,omitempty"`
 }
 
 type JSONRepoStats struct {

@@ -24,6 +24,11 @@ func main() {
 	saModeStr := flag.String("service-accounts", "separate", "How to handle service accounts: separate, exclude, label")
 	var saLogins stringListFlag
 	flag.Var(&saLogins, "service-account", "Service account login to exclude/separate/label (repeatable or comma-separated; single-repo mode)")
+	staleDays := flag.Int("stale-days", 7, "Days without update before an open PR is considered stale")
+	ghostHours := flag.Int("ghost-hours", 48, "Hours before a requested reviewer is considered a ghost")
+	heroWarningPct := flag.Float64("hero-warning-pct", 20, "Review share percentage to flag a hero warning")
+	heroHighPct := flag.Float64("hero-high-pct", 30, "Review share percentage to flag high hero load")
+	heroCriticalPct := flag.Float64("hero-critical-pct", 50, "Review share percentage to flag critical hero load")
 	flag.Parse()
 
 	// Validate report mode
@@ -66,6 +71,13 @@ func main() {
 		until:           until,
 		reportMode:      rMode,
 		saMode:          saMode,
+		thresholds: Thresholds{
+			StaleDays:       *staleDays,
+			GhostHours:      *ghostHours,
+			HeroWarningPct:  *heroWarningPct,
+			HeroHighPct:     *heroHighPct,
+			HeroCriticalPct: *heroCriticalPct,
+		},
 	}
 
 	args := flag.Args()

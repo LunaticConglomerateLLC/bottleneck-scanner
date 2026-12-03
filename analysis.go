@@ -48,9 +48,12 @@ func calcAvgFirstReview(prs []PullRequest) time.Duration {
 	return total / time.Duration(count)
 }
 
-func countStale(prs []PullRequest) int {
+func countStale(prs []PullRequest, staleDays int) int {
+	if staleDays <= 0 {
+		staleDays = 7
+	}
 	now := time.Now()
-	threshold := 7 * 24 * time.Hour
+	threshold := time.Duration(staleDays) * 24 * time.Hour
 	count := 0
 	for _, pr := range prs {
 		if now.Sub(pr.UpdatedAt) > threshold {
@@ -60,9 +63,12 @@ func countStale(prs []PullRequest) int {
 	return count
 }
 
-func countGhosts(prs []PullRequest) int {
+func countGhosts(prs []PullRequest, ghostHours int) int {
+	if ghostHours <= 0 {
+		ghostHours = 48
+	}
 	now := time.Now()
-	threshold := 48 * time.Hour
+	threshold := time.Duration(ghostHours) * time.Hour
 	seen := make(map[string]bool)
 	for _, pr := range prs {
 		if now.Sub(pr.CreatedAt) > threshold {
@@ -74,9 +80,12 @@ func countGhosts(prs []PullRequest) int {
 	return len(seen)
 }
 
-func ghostNames(prs []PullRequest) []string {
+func ghostNames(prs []PullRequest, ghostHours int) []string {
+	if ghostHours <= 0 {
+		ghostHours = 48
+	}
 	now := time.Now()
-	threshold := 48 * time.Hour
+	threshold := time.Duration(ghostHours) * time.Hour
 	seen := make(map[string]bool)
 	for _, pr := range prs {
 		if now.Sub(pr.CreatedAt) > threshold {
@@ -93,7 +102,7 @@ func ghostNames(prs []PullRequest) []string {
 	return names
 }
 
-func buildHeroList(prs []PullRequest) []JSONHero {
+func buildHeroList(prs []PullRequest, warningPct float64) []JSONHero {
 	counts := make(map[string]int)
 	total := 0
 	for _, pr := range prs {
@@ -108,7 +117,10 @@ func buildHeroList(prs []PullRequest) []JSONHero {
 	var heroes []JSONHero
 	for name, c := range counts {
 		pct := float64(c) / float64(total) * 100
-		if pct > 20 {
+		if warningPct <= 0 {
+			warningPct = 20
+		}
+		if pct > warningPct {
 			heroes = append(heroes, JSONHero{Login: name, Reviews: c, Percentage: math.Round(pct*10) / 10})
 		}
 	}
@@ -512,7 +524,7 @@ func printHistogram(prs []PullRequest) {
 	}
 }
 
-func printHeroAnalysis(prs []PullRequest) {
+func printHeroAnalysis(prs []PullRequest, t Thresholds) {
 	fmt.Println("🦸 HERO SYNDROME DETECTOR")
 	fmt.Println("   • Concept: Identifies developers reviewing a disproportionate amount of code.")
 	fmt.Println("   • Why:     Heroes are single points of failure. If they leave or burn out, velocity crashes.")
@@ -547,12 +559,21 @@ func printHeroAnalysis(prs []PullRequest) {
 	for _, h := range heroes {
 		percentage := float64(h.Count) / float64(totalReviews) * 100
 
-		if percentage > 20.0 {
+		if t.HeroWarningPct <= 0 {
+			t.HeroWarningPct = 20
+		}
+		if t.HeroHighPct <= 0 {
+			t.HeroHighPct = 30
+		}
+		if t.HeroCriticalPct <= 0 {
+			t.HeroCriticalPct = 50
+		}
+		if percentage > t.HeroWarningPct {
 			riskLevel := ""
-			if percentage > 50 {
+			if percentage > t.HeroCriticalPct {
 				riskLevel = "🚨 CRITICAL RISK"
 				foundRisk = true
-			} else if percentage > 30 {
+			} else if percentage > t.HeroHighPct {
 				riskLevel = "⚠️  High Load"
 				foundRisk = true
 			} else {
@@ -568,14 +589,17 @@ func printHeroAnalysis(prs []PullRequest) {
 	}
 }
 
-func printStaleAnalysis(prs []PullRequest) {
+func printStaleAnalysis(prs []PullRequest, staleDays int) {
 	fmt.Println("📉 STALE PR DETECTOR (The Graveyard)")
 	fmt.Println("   • Concept: Open PRs that haven't been touched in >7 days.")
 	fmt.Println("   • Why:     Stale PRs rot, cause conflicts, and discourage the team.")
 	fmt.Println("")
 
 	now := time.Now()
-	staleThreshold := 7 * 24 * time.Hour
+	if staleDays <= 0 {
+		staleDays = 7
+	}
+	staleThreshold := time.Duration(staleDays) * 24 * time.Hour
 	staleCount := 0
 
 	for _, pr := range prs {
@@ -593,14 +617,17 @@ func printStaleAnalysis(prs []PullRequest) {
 	}
 }
 
-func printGhostAnalysis(prs []PullRequest) {
+func printGhostAnalysis(prs []PullRequest, ghostHours int) {
 	fmt.Println("👻 GHOST REVIEWER DETECTOR")
 	fmt.Println("   • Concept: Reviewers requested >48h ago who haven't responded.")
 	fmt.Println("   • Why:     Silent blocking. The PR owner is waiting for a notification that never comes.")
 	fmt.Println("")
 
 	now := time.Now()
-	ghostThreshold := 48 * time.Hour
+	if ghostHours <= 0 {
+		ghostHours = 48
+	}
+	ghostThreshold := time.Duration(ghostHours) * time.Hour
 
 	ghosts := make(map[string]int)
 
