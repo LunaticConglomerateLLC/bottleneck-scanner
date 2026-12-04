@@ -32,14 +32,30 @@ Bottleneck is a CLI tool for Engineering Managers and Platform Engineers to anal
 
 ### Prerequisites
 
-- [Go](https://go.dev/) (1.21+)
 - [GitHub CLI (`gh`)](https://cli.github.com/) installed and authenticated (`gh auth login`)
 
-### Build
+### Homebrew (planned)
+
+After the first release is published, installation will be:
 
 ```bash
-git clone <this-repo>
-cd bottleneck
+brew tap LunaticConglomerateLLC/tap
+brew install --cask bottleneck-scanner
+```
+
+The binary is an unsigned console CLI. On macOS, if Gatekeeper/quarantine blocks it, remove quarantine for the installed binary:
+
+```bash
+xattr -dr com.apple.quarantine "$(brew --prefix)/bin/bottleneck"
+```
+
+### Build from source
+
+Requires [Go](https://go.dev/) (1.21+).
+
+```bash
+git clone https://github.com/LunaticConglomerateLLC/bottleneck-scanner.git
+cd bottleneck-scanner
 go build -o bottleneck .
 go install .
 ```
@@ -184,6 +200,13 @@ bottleneck --team team.yml --service-accounts exclude --report summary
 4. **"Is PR size impacting velocity?"** — Consult Size vs Speed Analysis.
    - Strong positive correlation: break work into smaller PRs.
    - Weak/no correlation: the bottleneck is process (triage, review, CI), not PR size.
+
+## Release & versioning
+
+- Releases are managed with [release-please](https://github.com/googleapis/release-please) (`release-type: go`) and Conventional Commits.
+- Merging releasable commits to `main` updates the release PR; merging the release PR creates the Git tag/GitHub release.
+- GitHub Actions then runs GoReleaser to build and publish release artifacts.
+- Release PR #3 is the current `1.0.0` release vehicle.
 
 ## Contributing
 
