@@ -24,7 +24,9 @@
 - Versioning: SemVer via release-please (`release-type: go`), Conventional Commits.
 - Release PR #3 (`chore(main): release 1.0.0`) is the current release vehicle; do not create competing release flows.
 - Release workflow: `.github/workflows/release-please.yml` runs release-please on `main` and runs GoReleaser when a release is created.
-- Planned distribution: Homebrew cask `bottleneck-scanner` in org tap `LunaticConglomerateLLC/homebrew-tap` via GoReleaser `homebrew_casks`; secret `HOMEBREW_TAP_GITHUB_TOKEN` (fine-grained PAT, Contents: Read/Write on tap repo) for tap publishing; console binary (no notarization expected).
+- Distribution: GoReleaser publishes GitHub release artifacts and a Homebrew cask `bottleneck-scanner` in `LunaticConglomerateLLC/homebrew-tap` (`homebrew_casks`).
+- Tap publishing requires secret `HOMEBREW_TAP_GITHUB_TOKEN` in this repo (fine-grained PAT, Contents: Read/Write scoped to `LunaticConglomerateLLC/homebrew-tap` only).
+- Console binary is unsigned; README documents the macOS Gatekeeper/quarantine workaround.
 - When changing behavior/release/install, update `README.md` and relevant docs in the same PR.
 
 ## PR roadmap / status
@@ -34,6 +36,6 @@
 - PR4 done: fetcher robustness/API coverage (retries, date window, open-limit, truncation warnings, fetcher interface) (#6 merged).
 - PR5 done: split `main.go` monolith into focused files with no behavior change (#7 merged).
 - PR6 done: configurable thresholds and JSON schema versioning (#8 merged).
-- PR7a in progress: release/versioning foundation, reconcile with release PR #3, remove disabled release workflow, docs.
-- PR7b pending: Homebrew cask publishing (`homebrew_casks`) to `LunaticConglomerateLLC/homebrew-tap`.
+- PR7a done: release/versioning foundation, reconcile with release PR #3, remove disabled release workflow, docs (#9 merged).
+- PR7b in progress: Homebrew cask publishing (`homebrew_casks`) to `LunaticConglomerateLLC/homebrew-tap`.
 - PR7c optional: `--version` ldflags; revisit module path only if needed.

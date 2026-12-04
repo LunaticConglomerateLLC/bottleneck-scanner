@@ -17,7 +17,8 @@ builds:
     binary: bottleneck
 
 archives:
-  - format: tar.gz
+  - formats:
+      - tar.gz
     name_template: >-
       {{ .ProjectName }}_
       {{- .Version }}_
@@ -25,7 +26,8 @@ archives:
       {{- .Arch }}
     format_overrides:
       - goos: windows
-        format: zip
+        formats:
+          - zip
 
 checksum:
   name_template: 'checksums.txt'
@@ -39,3 +41,19 @@ changelog:
     exclude:
       - '^docs:'
       - '^test:'
+
+homebrew_casks:
+  - name: bottleneck-scanner
+    binaries:
+      - bottleneck
+    repository:
+      owner: LunaticConglomerateLLC
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    homepage: "https://github.com/LunaticConglomerateLLC/bottleneck-scanner"
+    description: "Analyze GitHub PR velocity and bottlenecks from the command line."
+    license: "MIT"
+    commit_msg_template: "Brew cask update for {{ .ProjectName }} version {{ .Tag }}"
+    caveats: |
+      bottleneck is an unsigned CLI binary. On macOS, if Gatekeeper/quarantine blocks it, run:
+        xattr -dr com.apple.quarantine "$(brew --prefix)/bin/bottleneck"
