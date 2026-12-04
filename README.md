@@ -34,20 +34,26 @@ Bottleneck is a CLI tool for Engineering Managers and Platform Engineers to anal
 
 - [GitHub CLI (`gh`)](https://cli.github.com/) installed and authenticated (`gh auth login`)
 
-### Homebrew (planned)
-
-After the first release is published, installation will be:
+### Homebrew
 
 ```bash
 brew tap LunaticConglomerateLLC/tap
 brew install --cask bottleneck-scanner
 ```
 
-The binary is an unsigned console CLI. On macOS, if Gatekeeper/quarantine blocks it, remove quarantine for the installed binary:
+Upgrade later with:
+
+```bash
+brew upgrade --cask bottleneck-scanner
+```
+
+The binary is an unsigned console CLI (no Apple notarization). On macOS, if Gatekeeper/quarantine blocks it on first run, remove quarantine for the installed binary:
 
 ```bash
 xattr -dr com.apple.quarantine "$(brew --prefix)/bin/bottleneck"
 ```
+
+If you install before the first release is published, Homebrew will not find the cask yet; use "Build from source" below or download a GitHub release asset once v1.0.0 is available.
 
 ### Build from source
 
@@ -78,6 +84,7 @@ bottleneck --team team.yml [flags]
 
 | Flag | Default | Description |
 |---|---|---|
+| `--version` | `false` | Print version and exit |
 | `--limit <n>` | `100` | Max merged PRs to fetch (supports pagination) |
 | `--open-limit <n>` | `100` | Max open PRs to fetch (supports pagination) |
 | `--since <date>` | — | Only include PRs created on/after date (`RFC3339` or `YYYY-MM-DD`) |

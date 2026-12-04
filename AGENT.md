@@ -15,6 +15,7 @@
 ## CLI behavior (keep docs in sync)
 - Single repo: `bottleneck [flags] <owner/repo>`
 - Team: `bottleneck --team team.yml [flags]`
+- `--version`: prints version/commit/date and exits.
 - `--report`: `full|summary|table|json` for both single-repo and team modes.
 - `--service-accounts`: `separate|exclude|label`.
 - Single-repo service accounts: `--service-account <login>` (repeatable/comma-separated). Team service accounts come from team YAML `service_accounts`.
@@ -37,5 +38,5 @@
 - PR5 done: split `main.go` monolith into focused files with no behavior change (#7 merged).
 - PR6 done: configurable thresholds and JSON schema versioning (#8 merged).
 - PR7a done: release/versioning foundation, reconcile with release PR #3, remove disabled release workflow, docs (#9 merged).
-- PR7b in progress: Homebrew cask publishing (`homebrew_casks`) to `LunaticConglomerateLLC/homebrew-tap`.
-- PR7c optional: `--version` ldflags; revisit module path only if needed.
+- PR7b done: Homebrew cask publishing (`homebrew_casks`) to `LunaticConglomerateLLC/homebrew-tap` (#10 merged).
+- PR7c in progress: `--version` output + GoReleaser ldflags; README Homebrew install instructions.

@@ -8,9 +8,20 @@ import (
 	"time"
 )
 
+var (
+	version = "dev"
+	commit  = "none"
+	date    = "unknown"
+)
+
+func versionString(version, commit, date string) string {
+	return fmt.Sprintf("bottleneck %s (%s) %s", version, commit, date)
+}
+
 // GraphQL Response Structures
 
 func main() {
+	showVersion := flag.Bool("version", false, "Print version and exit")
 	excludeOutliers := flag.Bool("exclude-outliers", false, "Exclude top and bottom 5% of outliers")
 	limit := flag.Int("limit", 100, "Max number of merged PRs to fetch (max 100 per request)")
 	openLimit := flag.Int("open-limit", 100, "Max number of open PRs to fetch (max 100 per request)")
@@ -30,6 +41,11 @@ func main() {
 	heroHighPct := flag.Float64("hero-high-pct", 30, "Review share percentage to flag high hero load")
 	heroCriticalPct := flag.Float64("hero-critical-pct", 50, "Review share percentage to flag critical hero load")
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Println(versionString(version, commit, date))
+		return
+	}
 
 	// Validate report mode
 	rMode := ReportMode(*reportModeStr)
