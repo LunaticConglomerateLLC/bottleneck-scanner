@@ -47,7 +47,7 @@ Upgrade later with:
 brew upgrade --cask bottleneck-scanner
 ```
 
-The binary is an unsigned console CLI (no Apple notarization). On macOS, if Gatekeeper/quarantine blocks it on first run, remove quarantine for the installed binary:
+The release binaries are codesigned and notarized for macOS (Developer ID). On an older unsigned install, macOS Gatekeeper/quarantine may block the binary on first run; remove quarantine with:
 
 ```bash
 xattr -dr com.apple.quarantine "$(brew --prefix)/bin/bottleneck"
