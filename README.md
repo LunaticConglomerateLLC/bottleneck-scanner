@@ -53,7 +53,7 @@ The release binaries are codesigned and notarized for macOS (Developer ID). On a
 xattr -dr com.apple.quarantine "$(brew --prefix)/bin/bottleneck"
 ```
 
-If you install before the first release is published, Homebrew will not find the cask yet; use "Build from source" below or download a GitHub release asset once v1.0.0 is available.
+The cask is updated automatically on every release; download the latest release asset directly if you prefer not to use Homebrew.
 
 ### Build from source
 
@@ -84,7 +84,7 @@ bottleneck --team team.yml [flags]
 
 | Flag | Default | Description |
 |---|---|---|
-| `--version` | `false` | Print version and exit |
+| `--version` | `false` | Print version and exit (`bottleneck 1.1.0 (acb1ef1) 2026-12-06`) |
 | `--limit <n>` | `100` | Max merged PRs to fetch (supports pagination) |
 | `--open-limit <n>` | `100` | Max open PRs to fetch (supports pagination) |
 | `--since <date>` | — | Only include PRs created on/after date (`RFC3339` or `YYYY-MM-DD`) |
@@ -212,8 +212,8 @@ bottleneck --team team.yml --service-accounts exclude --report summary
 
 - Releases are managed with [release-please](https://github.com/googleapis/release-please) (`release-type: go`) and Conventional Commits.
 - Merging releasable commits to `main` updates the release PR; merging the release PR creates the Git tag/GitHub release.
-- GitHub Actions then runs GoReleaser to build and publish release artifacts.
-- Release PR #3 is the current `1.0.0` release vehicle.
+- GitHub Actions then runs GoReleaser to build and publish release artifacts, the Homebrew cask, and (from `v1.1.0`) codesigned/notarized macOS binaries.
+- Published releases: `v1.0.0` (initial) and `v1.1.0` (macOS signing + notarization).
 
 ## Contributing
 

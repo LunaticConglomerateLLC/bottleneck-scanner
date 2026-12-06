@@ -3,7 +3,7 @@
 ## Project
 - `bottleneck-scanner`: Go CLI that analyzes GitHub PR velocity/bottlenecks via `gh api graphql`.
 - Module: `bottleneck` (`go.mod`); Go 1.25.x currently in `go.mod`.
-- Main code: `main.go` (CLI, fetch, analysis, rendering), `team.go` (team YAML config).
+- Code layout (package `main`, split in PR #7): `main.go` (CLI entry, flags, team dispatch), `fetch.go` (`FetchOptions`, `PRFetcher`, `ghFetcher`, GraphQL fetch/retry), `analysis.go` (stats, trends, forecast, hero/stale/ghost), `report.go` (renderers, JSON/table/summary/consolidated, SA splitting), `types.go` (GraphQL/CLI/report types, `Thresholds`, `JSONReport`), `util.go` (small helpers incl. `parseDateFlag`), `team.go` (team YAML config).
 
 ## Development
 - Build: `go build -o bottleneck .`
@@ -23,7 +23,8 @@
 
 ## Release model
 - Versioning: SemVer via release-please (`release-type: go`), Conventional Commits.
-- v1.0.0 released via release-please (PR #3 merged); keep using release-please for future releases (no competing release flows).
+- Releases so far: `v1.0.0` (initial) and `v1.1.0` (macOS codesign+notarization). Keep using release-please for future releases (no competing release flows); typical flow is: merge feature PR → release-please opens/updates release PR → merge release PR (repo allows squash only, `gh pr merge <n> --squash`) → tag + GoReleaser run.
+- CI/release actions are pinned to current majors: `actions/checkout@v7`, `actions/setup-go@v7`, `googleapis/release-please-action@v5`, `goreleaser/goreleaser-action@v7` (all Node 24). Bump deliberately and re-check inputs on major upgrades; `package-name` is not a valid release-please-action input and must not be re-added.
 - Release workflow: `.github/workflows/release-please.yml` runs release-please on `main` and runs GoReleaser when a release is created.
 - Distribution: GoReleaser publishes GitHub release artifacts and a Homebrew cask `bottleneck-scanner` in `LunaticConglomerateLLC/homebrew-tap` (`homebrew_casks`).
 - Tap publishing requires secret `HOMEBREW_TAP_GITHUB_TOKEN` in this repo (fine-grained PAT, Contents: Read/Write scoped to `LunaticConglomerateLLC/homebrew-tap` only).
@@ -41,4 +42,5 @@
 - PR7a done: release/versioning foundation, reconcile with release PR #3, remove disabled release workflow, docs (#9 merged).
 - PR7b done: Homebrew cask publishing (`homebrew_casks`) to `LunaticConglomerateLLC/homebrew-tap` (#10 merged).
 - PR7c done: `--version` output + GoReleaser ldflags; README Homebrew install instructions (#11 merged).
-- PR8 in progress: macOS codesign+notarization (`notarize.macos`/quill) wired in GoReleaser/release workflow; secrets required for release notarization.
+- PR8 done: macOS codesign+notarization (`notarize.macos`/quill) wired in GoReleaser/release workflow; signed `v1.1.0` verified (`codesign`, quarantine test) (#12 merged).
+- PR9 in progress: housekeeping — `/dist/` ignored, GitHub Actions bumped to latest majors, invalid `package-name` input dropped, `--version` date shortened to `YYYY-MM-DD`, release docs refreshed.
