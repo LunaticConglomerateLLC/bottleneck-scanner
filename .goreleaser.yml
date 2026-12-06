@@ -44,6 +44,19 @@ changelog:
       - '^docs:'
       - '^test:'
 
+notarize:
+  macos:
+    - enabled: '{{ isEnvSet "MACOS_SIGN_P12" }}'
+      sign:
+        certificate: "{{.Env.MACOS_SIGN_P12}}"
+        password: "{{.Env.MACOS_SIGN_PASSWORD}}"
+      notarize:
+        issuer_id: "{{.Env.MACOS_NOTARY_ISSUER_ID}}"
+        key_id: "{{.Env.MACOS_NOTARY_KEY_ID}}"
+        key: "{{.Env.MACOS_NOTARY_KEY}}"
+        wait: true
+        timeout: 20m
+
 homebrew_casks:
   - name: bottleneck-scanner
     binaries:
@@ -57,5 +70,5 @@ homebrew_casks:
     license: "MIT"
     commit_msg_template: "Brew cask update for {{ .ProjectName }} version {{ .Tag }}"
     caveats: |
-      bottleneck is an unsigned CLI binary. On macOS, if Gatekeeper/quarantine blocks it, run:
+      bottleneck release binaries are codesigned and notarized for macOS. If an older unsigned install is blocked by Gatekeeper/quarantine, run:
         xattr -dr com.apple.quarantine "$(brew --prefix)/bin/bottleneck"

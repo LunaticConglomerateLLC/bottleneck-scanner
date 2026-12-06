@@ -23,11 +23,12 @@
 
 ## Release model
 - Versioning: SemVer via release-please (`release-type: go`), Conventional Commits.
-- Release PR #3 (`chore(main): release 1.0.0`) is the current release vehicle; do not create competing release flows.
+- v1.0.0 released via release-please (PR #3 merged); keep using release-please for future releases (no competing release flows).
 - Release workflow: `.github/workflows/release-please.yml` runs release-please on `main` and runs GoReleaser when a release is created.
 - Distribution: GoReleaser publishes GitHub release artifacts and a Homebrew cask `bottleneck-scanner` in `LunaticConglomerateLLC/homebrew-tap` (`homebrew_casks`).
 - Tap publishing requires secret `HOMEBREW_TAP_GITHUB_TOKEN` in this repo (fine-grained PAT, Contents: Read/Write scoped to `LunaticConglomerateLLC/homebrew-tap` only).
-- Console binary is unsigned; README documents the macOS Gatekeeper/quarantine workaround.
+- macOS release binaries are codesigned+notarized via GoReleaser `notarize.macos` (quill, cross-platform). Release secrets: `MACOS_SIGN_P12` (base64 Developer ID Application .p12), `MACOS_SIGN_PASSWORD`, `MACOS_NOTARY_KEY` (base64 App Store Connect API key .p8), `MACOS_NOTARY_KEY_ID`, `MACOS_NOTARY_ISSUER_ID`. Notarization is gated by `isEnvSet "MACOS_SIGN_P12"` so non-release/snapshot builds work without secrets.
+- README keeps a Gatekeeper/quarantine workaround note for older unsigned installs.
 - When changing behavior/release/install, update `README.md` and relevant docs in the same PR.
 
 ## PR roadmap / status
@@ -39,4 +40,5 @@
 - PR6 done: configurable thresholds and JSON schema versioning (#8 merged).
 - PR7a done: release/versioning foundation, reconcile with release PR #3, remove disabled release workflow, docs (#9 merged).
 - PR7b done: Homebrew cask publishing (`homebrew_casks`) to `LunaticConglomerateLLC/homebrew-tap` (#10 merged).
-- PR7c in progress: `--version` output + GoReleaser ldflags; README Homebrew install instructions.
+- PR7c done: `--version` output + GoReleaser ldflags; README Homebrew install instructions (#11 merged).
+- PR8 in progress: macOS codesign+notarization (`notarize.macos`/quill) wired in GoReleaser/release workflow; secrets required for release notarization.
