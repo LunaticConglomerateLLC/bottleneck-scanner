@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/LunaticConglomerateLLC/bottleneck-scanner/compare/v1.0.0...v1.1.0) (2026-12-06)
+
+
+### Features
+
+* **release:** sign and notarize macOS binaries ([#12](https://github.com/LunaticConglomerateLLC/bottleneck-scanner/issues/12)) ([e4dfb77](https://github.com/LunaticConglomerateLLC/bottleneck-scanner/commit/e4dfb77b1a4e900971bfb7bc50c98515acb80567))
+
 ## 1.0.0 (2026-12-04)
 
 
